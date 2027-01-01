@@ -11,7 +11,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Synthesised sci-fi sound effects. Generated in code so the app needs no audio assets.
+ * Soft bell chimes, synthesised. Generated in code so the app needs no audio assets.
  */
 object SoundFx {
 
@@ -63,53 +63,30 @@ object SoundFx {
     }
 
     private fun render(kind: Kind): ShortArray = when (kind) {
-        Kind.ACTIVATE -> Buffer(0.38)
-            .also { it.sweep(0.0, 0.34, 300.0, 1600.0, 0.6, shimmer = true) }
-            .toPcm()
-
-        Kind.DONE -> Buffer(0.3)
-            .also {
-                it.sweep(0.0, 0.10, 880.0, 880.0, 0.5, shimmer = false)
-                it.sweep(0.10, 0.18, 1320.0, 1320.0, 0.5, shimmer = false)
-            }
-            .toPcm()
-
-        Kind.ERROR -> Buffer(0.3)
-            .also { it.sweep(0.0, 0.28, 260.0, 130.0, 0.6, shimmer = true) }
-            .toPcm()
+        Kind.ACTIVATE -> bell(0.38, 0.0 to 659.3, 0.09 to 987.8)
+        Kind.DONE -> bell(0.30, 0.0 to 987.8, 0.08 to 1318.5)
+        Kind.ERROR -> bell(0.30, 0.0 to 329.6, 0.10 to 261.6)
     }
 
-    private class Buffer(seconds: Double) {
-        private val data = DoubleArray((SAMPLE_RATE * seconds).toInt())
-
-        fun sweep(
-            startSec: Double,
-            durSec: Double,
-            fromHz: Double,
-            toHz: Double,
-            volume: Double,
-            shimmer: Boolean
-        ) {
-            val start = (startSec * SAMPLE_RATE).toInt()
-            val length = (durSec * SAMPLE_RATE).toInt()
-            var phase1 = 0.0
-            var phase2 = 0.0
-            for (i in 0 until length) {
-                val index = start + i
-                if (index >= data.size) break
-                val t = i.toDouble() / SAMPLE_RATE
-                val p = i.toDouble() / length
-                val freq = fromHz + (toHz - fromHz) * p * p
-                val envelope = min(1.0, t / 0.008) * exp(-3.0 * p)
-                val wobble = if (shimmer) 14.0 * sin(2 * PI * 30.0 * t) else 0.0
-                phase1 += 2 * PI * freq / SAMPLE_RATE
-                phase2 += 2 * PI * (freq * 1.5 + wobble) / SAMPLE_RATE
-                data[index] += (sin(phase1) * 0.62 + sin(phase2) * 0.28) * envelope * volume
+    /** Struck-metal notes: a fundamental with two quickly fading inharmonic partials. */
+    private fun bell(seconds: Double, vararg notes: Pair<Double, Double>): ShortArray {
+        val data = DoubleArray((SAMPLE_RATE * seconds).toInt())
+        for ((start, hz) in notes) {
+            val first = (start * SAMPLE_RATE).toInt()
+            for (index in first until data.size) {
+                val t = (index - first).toDouble() / SAMPLE_RATE
+                val attack = min(1.0, t / 0.004)
+                data[index] += attack * 0.28 * (
+                    sin(2 * PI * hz * t) * exp(-11.0 * t) +
+                        0.35 * sin(2 * PI * hz * 2.76 * t) * exp(-24.0 * t) +
+                        0.12 * sin(2 * PI * hz * 5.40 * t) * exp(-40.0 * t)
+                    )
             }
         }
-
-        fun toPcm(): ShortArray = ShortArray(data.size) {
-            (data[it].coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()
+        val fade = SAMPLE_RATE / 50
+        return ShortArray(data.size) {
+            val tail = min(1.0, (data.size - it).toDouble() / fade)
+            (data[it].coerceIn(-1.0, 1.0) * tail * Short.MAX_VALUE).toInt().toShort()
         }
     }
 }

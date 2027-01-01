@@ -61,11 +61,64 @@ object GhostPrefs {
 
     fun hasApiKey(context: Context): Boolean = getApiKey(context).isNotBlank()
 
-    /** Hands-free "Ghost" / "Jarvis" activation. On by default. */
+    /** Hands-free activation by name. On by default. */
     fun isWakeEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_WAKE, true)
 
     fun setWakeEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_WAKE, enabled).apply()
+    }
+
+    const val KEY_NAME = "assistant_name"
+
+    fun name(context: Context): String =
+        prefs(context).getString(KEY_NAME, null)?.takeIf { it.isNotBlank() } ?: "Jarvis"
+
+    /** Changing the name also forgets what was learned for the old one. */
+    fun setName(context: Context, name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty() || clean == this.name(context)) return
+        prefs(context).edit().remove("learned_names").putString(KEY_NAME, clean).apply()
+    }
+
+    fun learned(context: Context): Set<String> =
+        prefs(context).getStringSet("learned_names", emptySet()).orEmpty().toSet()
+
+    fun setLearned(context: Context, words: Set<String>) {
+        prefs(context).edit().putStringSet("learned_names", words).apply()
+    }
+
+    fun matching(context: Context): WakeWord.Matching =
+        WakeWord.Matching.values()[prefs(context).getInt("matching", 1).coerceIn(0, 2)]
+
+    fun setMatching(context: Context, matching: WakeWord.Matching) {
+        prefs(context).edit().putInt("matching", matching.ordinal).apply()
+    }
+
+    /** BCP-47 tag such as "hi-IN", or empty for the phone's language. */
+    fun language(context: Context): String = prefs(context).getString("language", "").orEmpty()
+
+    fun setLanguage(context: Context, tag: String) {
+        prefs(context).edit().putString("language", tag).apply()
+    }
+
+    fun address(context: Context): String = prefs(context).getString("address", "").orEmpty()
+
+    fun setAddress(context: Context, value: String) {
+        prefs(context).edit().putString("address", value.trim()).apply()
+    }
+
+    fun speechRate(context: Context): Float = prefs(context).getFloat("tts_rate", 1f)
+
+    fun speechPitch(context: Context): Float = prefs(context).getFloat("tts_pitch", 1f)
+
+    fun setSpeech(context: Context, rate: Float, pitch: Float) {
+        prefs(context).edit().putFloat("tts_rate", rate).putFloat("tts_pitch", pitch).apply()
+    }
+
+    fun soundsEnabled(context: Context): Boolean = prefs(context).getBoolean("sounds", true)
+
+    fun setSoundsEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("sounds", enabled).apply()
     }
 
     fun registerListener(context: Context, listener: SharedPreferences.OnSharedPreferenceChangeListener) {

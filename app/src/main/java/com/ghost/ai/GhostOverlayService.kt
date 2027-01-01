@@ -1,9 +1,6 @@
 package com.ghost.ai
 
 import android.Manifest
-import android.animation.Animator
-import android.animation.ObjectAnimator
-import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
 import android.app.Notification
 import android.app.NotificationChannel
@@ -37,8 +34,6 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
-import android.view.animation.LinearInterpolator
-import android.view.animation.OvershootInterpolator
 import android.widget.TextView
 import android.widget.Toast
 import kotlinx.coroutines.CancellationException
@@ -57,7 +52,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Foreground service that owns the floating GHOST pill, the listening popup, speech
+ * Foreground service that owns the floating dial, the listening popup, speech
  * recognition, the Gemini decision loop and text-to-speech replies.
  */
 class GhostOverlayService : Service() {
@@ -72,14 +67,13 @@ class GhostOverlayService : Service() {
     private lateinit var themedInflater: LayoutInflater
 
     // Pill
-    private var pillView: TextView? = null
+    private var pillView: CoreView? = null
     private var pillParams: WindowManager.LayoutParams? = null
     private var snapAnimator: ValueAnimator? = null
 
     // Popup
     private var popupView: View? = null
     private var popupParams: WindowManager.LayoutParams? = null
-    private val popupAnimators = ArrayList<Animator>()
 
     // Session
     private var phase = Phase.IDLE
@@ -90,7 +84,7 @@ class GhostOverlayService : Service() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
 
-    // Wake word ("Ghost" / "Jarvis")
+    // Wake word (the name the user chose)
     private var destroyed = false
     private var wakeRecognizer: SpeechRecognizer? = null
     private var wakeTriggered = false
@@ -99,7 +93,11 @@ class GhostOverlayService : Service() {
     private val mutedStreams = HashSet<Int>()
     private val startWakeRunnable = Runnable { startWakeListening() }
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == GhostPrefs.KEY_WAKE) mainHandler.post { onWakePrefChanged() }
+        if (key == GhostPrefs.KEY_WAKE) {
+            mainHandler.post { onWakePrefChanged() }
+        } else if (key == GhostPrefs.KEY_NAME) {
+            mainHandler.post { updateNotification() }
+        }
     }
 
     private val startListeningRunnable = Runnable { beginListening() }
@@ -116,6 +114,7 @@ class GhostOverlayService : Service() {
         val themedContext: Context = ContextThemeWrapper(this, themeRes)
         themedInflater = LayoutInflater.from(themedContext)
         initTts()
+        instance = this
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -151,6 +150,7 @@ class GhostOverlayService : Service() {
     override fun onDestroy() {
         destroyed = true
         running = false
+        instance = null
         GhostPrefs.unregisterListener(this, prefListener)
         stopWake(true)
         endSession()
@@ -211,10 +211,13 @@ class GhostOverlayService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val title: CharSequence = getString(R.string.notif_title)
-        val body: CharSequence = getString(
-            if (GhostPrefs.isWakeEnabled(this)) R.string.notif_text_wake else R.string.notif_text
-        )
+        val name = GhostPrefs.name(this)
+        val title: CharSequence = getString(R.string.notif_title, name)
+        val body: CharSequence = if (GhostPrefs.isWakeEnabled(this)) {
+            getString(R.string.notif_text_wake, name)
+        } else {
+            getString(R.string.notif_text)
+        }
         val stopLabel: CharSequence = getString(R.string.notif_action_stop)
         val stopAction = Notification.Action.Builder(
             Icon.createWithResource(this, R.drawable.ic_stat_ghost),
@@ -237,17 +240,20 @@ class GhostOverlayService : Service() {
     // ------------------------------------------------------------------ pill
 
     private fun addPill(): Boolean {
-        val pill = themedInflater.inflate(R.layout.overlay_pill, null) as TextView
+        val pill = themedInflater.inflate(R.layout.overlay_pill, null) as CoreView
+        pill.mode = CoreView.Mode.IDLE
+        pill.contentDescription = GhostPrefs.name(this)
         val dm = resources.displayMetrics
+        // Inflated without a parent, so the size has to be set here.
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            dp(72),
+            dp(72),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = dm.widthPixels - dp(120)
+            x = dm.widthPixels - dp(72)
             y = dm.heightPixels / 3
         }
 
@@ -320,8 +326,8 @@ class GhostOverlayService : Service() {
 
     private fun pillBounds(pill: View): Pair<Int, Int> {
         val dm = resources.displayMetrics
-        val w = max(pill.width, dp(96))
-        val h = max(pill.height, dp(44))
+        val w = max(pill.width, dp(72))
+        val h = max(pill.height, dp(72))
         return max(0, dm.widthPixels - w) to max(0, dm.heightPixels - h - dp(72))
     }
 
@@ -340,30 +346,35 @@ class GhostOverlayService : Service() {
         }
     }
 
-    private fun setPillState(text: String?) {
-        pillView?.text = text ?: getString(R.string.pill_label)
+    private fun setPillState(mode: CoreView.Mode) {
+        pillView?.mode = mode
     }
 
-    /** Spring-like squash and overshoot bounce. */
+    /** A short press-in, so a wake or tap is felt. */
     private fun bouncePill() {
         val pill = pillView ?: return
         pill.animate().cancel()
-        pill.scaleX = 1f
-        pill.scaleY = 1f
         pill.animate()
-            .scaleX(0.78f)
-            .scaleY(0.78f)
+            .scaleX(0.92f)
+            .scaleY(0.92f)
             .setDuration(90L)
-            .setInterpolator(DecelerateInterpolator())
-            .withEndAction {
-                pill.animate()
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(560L)
-                    .setInterpolator(OvershootInterpolator(4.5f))
-                    .start()
-            }
+            .withEndAction { pill.animate().scaleX(1f).scaleY(1f).setDuration(180L).start() }
             .start()
+    }
+
+    private fun chime(kind: SoundFx.Kind) {
+        if (GhostPrefs.soundsEnabled(this)) SoundFx.play(kind)
+    }
+
+    /** Stops the wake recogniser while the app screen records the name. */
+    fun pauseForTeaching(paused: Boolean) {
+        if (paused) {
+            endSession()
+            mainHandler.removeCallbacks(startWakeRunnable)
+            stopWake(true)
+        } else {
+            scheduleWake(600L)
+        }
     }
 
     // ------------------------------------------------------------------ session
@@ -375,7 +386,7 @@ class GhostOverlayService : Service() {
             return
         }
 
-        SoundFx.play(SoundFx.Kind.ACTIVATE)
+        chime(SoundFx.Kind.ACTIVATE)
         bouncePill()
         stopWake(false)
 
@@ -393,7 +404,7 @@ class GhostOverlayService : Service() {
         }
 
         phase = Phase.LISTENING
-        setPillState(getString(R.string.pill_listening))
+        setPillState(CoreView.Mode.LISTENING)
         showPopup(
             title = getString(R.string.popup_listening),
             text = "",
@@ -415,7 +426,7 @@ class GhostOverlayService : Service() {
         tts?.stop()
         hidePopup()
         phase = Phase.IDLE
-        setPillState(null)
+        setPillState(CoreView.Mode.IDLE)
         // Back to hands-free listening (also un-mutes the beep streams if wake mode is off).
         stopWake(true)
         if (!destroyed) scheduleWake(900L)
@@ -447,7 +458,8 @@ class GhostOverlayService : Service() {
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1600L)
-            SPEECH_LANGUAGE?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
+            GhostPrefs.language(this@GhostOverlayService).takeIf { it.isNotEmpty() }
+                ?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
         }
         try {
             sr.startListening(intent)
@@ -478,7 +490,7 @@ class GhostOverlayService : Service() {
         override fun onRmsChanged(rmsdB: Float) {
             if (phase != Phase.LISTENING) return
             val level = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
-            popupView?.findViewById<WaveformView>(R.id.waveform)?.setLevel(level)
+            popupView?.findViewById<CoreView>(R.id.popupCore)?.setLevel(level)
         }
 
         override fun onPartialResults(partialResults: Bundle?) {
@@ -500,7 +512,7 @@ class GhostOverlayService : Service() {
                 .orEmpty()
                 .trim()
             if (text.isEmpty()) {
-                fail("I did not catch that. Tap GHOST and try again.")
+                fail("I did not catch that. Tap the dial and try again.")
                 return
             }
             popupView?.findViewById<TextView>(R.id.tvTranscript)?.text = text
@@ -513,7 +525,7 @@ class GhostOverlayService : Service() {
             val message = when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH,
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                    "I did not hear anything. Tap GHOST and try again."
+                    "I did not hear anything. Tap the dial and try again."
 
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
                     "Microphone permission is missing. Open Ghost AI and enable it."
@@ -567,8 +579,14 @@ class GhostOverlayService : Service() {
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, wakePreferOffline)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val bias = arrayListOf(GhostPrefs.name(this@GhostOverlayService))
+                bias.addAll(GhostPrefs.learned(this@GhostOverlayService))
+                putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, bias)
+            }
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
-            SPEECH_LANGUAGE?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
+            GhostPrefs.language(this@GhostOverlayService).takeIf { it.isNotEmpty() }
+                ?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
         }
         try {
             sr.startListening(intent)
@@ -622,7 +640,7 @@ class GhostOverlayService : Service() {
         override fun onRmsChanged(rmsdB: Float) {
             if (!wakeTriggered) return
             val level = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
-            popupView?.findViewById<WaveformView>(R.id.waveform)?.setLevel(level)
+            popupView?.findViewById<CoreView>(R.id.popupCore)?.setLevel(level)
         }
 
         override fun onPartialResults(partialResults: Bundle?) {
@@ -670,7 +688,12 @@ class GhostOverlayService : Service() {
         var remainder: String? = null
         if (list != null) {
             for (candidate in list) {
-                val found = WakeWord.match(candidate)
+                val found = WakeWord.match(
+                    candidate,
+                    GhostPrefs.name(this),
+                    GhostPrefs.learned(this),
+                    GhostPrefs.matching(this)
+                )
                 if (found != null) {
                     remainder = found
                     break
@@ -690,7 +713,7 @@ class GhostOverlayService : Service() {
             wakeTriggered = true
             phase = Phase.LISTENING
             bouncePill()
-            setPillState(getString(R.string.pill_listening))
+            setPillState(CoreView.Mode.LISTENING)
             showPopup(
                 title = getString(R.string.popup_listening),
                 text = remainder,
@@ -708,7 +731,7 @@ class GhostOverlayService : Service() {
         wakeTriggered = false
         if (phase == Phase.LISTENING) phase = Phase.IDLE
         hidePopup()
-        setPillState(null)
+        setPillState(CoreView.Mode.IDLE)
     }
 
     private fun onWakeFinal(remainder: String) {
@@ -717,12 +740,12 @@ class GhostOverlayService : Service() {
         phase = Phase.LISTENING
 
         if (remainder.length >= 4) {
-            // "Jarvis open WhatsApp": the command came in the same breath.
+            // "Jarvis, open WhatsApp": the command came in the same breath.
             runAgent(remainder)
         } else {
             // Only the wake word was heard: now listen for the command.
             popupView?.findViewById<TextView>(R.id.tvTranscript)?.text = ""
-            SoundFx.play(SoundFx.Kind.ACTIVATE)
+            chime(SoundFx.Kind.ACTIVATE)
             mainHandler.removeCallbacks(startListeningRunnable)
             mainHandler.postDelayed(
                 startListeningRunnable,
@@ -766,7 +789,7 @@ class GhostOverlayService : Service() {
 
     private fun runAgent(command: String) {
         phase = Phase.THINKING
-        setPillState(getString(R.string.pill_thinking))
+        setPillState(CoreView.Mode.THINKING)
         showPopup(
             title = getString(R.string.popup_thinking),
             text = command,
@@ -792,7 +815,7 @@ class GhostOverlayService : Service() {
                             "Only open_app and speak_reply are possible."
                     }
 
-                    when (val result = gemini.nextAction(apiKey, command, steps, screen)) {
+                    when (val result = gemini.nextAction(apiKey, command, steps, screen, persona())) {
                         is GeminiResult.Failure -> {
                             fail(result.message)
                             return@launch
@@ -820,14 +843,14 @@ class GhostOverlayService : Service() {
                                 phase = Phase.ACTING
                                 hidePopup()
                             }
-                            setPillState(getString(R.string.pill_acting))
+                            setPillState(CoreView.Mode.ACTING)
 
                             val outcome = perform(action, acc)
                             steps.add(
                                 action.describe() + if (outcome.ok) " -> OK: ${outcome.detail}"
                                 else " -> FAILED: ${outcome.detail}"
                             )
-                            setPillState(getString(R.string.pill_thinking))
+                            setPillState(CoreView.Mode.THINKING)
                             delay(settleTimeFor(action.type))
                         }
                     }
@@ -839,6 +862,12 @@ class GhostOverlayService : Service() {
                 fail("Something went wrong: ${e.message ?: e.javaClass.simpleName}")
             }
         }
+    }
+
+    private fun persona(): String {
+        val address = GhostPrefs.address(this)
+        val you = if (address.isEmpty()) "" else " Address the user as \"$address\" now and then."
+        return "\nThe user calls you \"${GhostPrefs.name(this)}\".$you"
     }
 
     private suspend fun perform(action: GhostAction, acc: GhostAccessibilityService?): ActionOutcome {
@@ -879,10 +908,10 @@ class GhostOverlayService : Service() {
 
     private fun reply(text: String) {
         phase = Phase.REPLY
-        setPillState(null)
-        SoundFx.play(SoundFx.Kind.DONE)
+        setPillState(CoreView.Mode.IDLE)
+        chime(SoundFx.Kind.DONE)
         showPopup(
-            title = getString(R.string.popup_reply),
+            title = getString(R.string.popup_reply, GhostPrefs.name(this)),
             text = text,
             footer = getString(R.string.popup_tap_close),
             listening = false,
@@ -896,8 +925,8 @@ class GhostOverlayService : Service() {
     private fun fail(message: String) {
         phase = Phase.REPLY
         destroyRecognizer()
-        setPillState(null)
-        SoundFx.play(SoundFx.Kind.ERROR)
+        setPillState(CoreView.Mode.IDLE)
+        chime(SoundFx.Kind.ERROR)
         showPopup(
             title = getString(R.string.popup_error),
             text = message,
@@ -922,6 +951,12 @@ class GhostOverlayService : Service() {
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {}
 
+                    override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                        mainHandler.post {
+                            popupView?.findViewById<CoreView>(R.id.popupCore)?.setLevel(0.8f)
+                        }
+                    }
+
                     override fun onDone(utteranceId: String?) {
                         mainHandler.post { if (phase == Phase.REPLY) scheduleClose(1_200L) }
                     }
@@ -944,6 +979,8 @@ class GhostOverlayService : Service() {
         if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
             engine.setLanguage(Locale.getDefault())
         }
+        engine.setSpeechRate(GhostPrefs.speechRate(this))
+        engine.setPitch(GhostPrefs.speechPitch(this))
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ghost_reply")
     }
 
@@ -958,7 +995,7 @@ class GhostOverlayService : Service() {
 
         val view = themedInflater.inflate(R.layout.overlay_popup, null)
         val dm = resources.displayMetrics
-        val width = min((dm.widthPixels * 0.9f).toInt(), dp(440))
+        val width = min(dm.widthPixels - dp(24), dp(440))
         val params = WindowManager.LayoutParams(
             width,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -966,7 +1003,10 @@ class GhostOverlayService : Service() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.CENTER }
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = dp(24)
+        }
 
         view.setOnClickListener { if (phase != Phase.IDLE) endSession() }
         bindPopup(view, title, text, footer, listening, isError)
@@ -992,76 +1032,32 @@ class GhostOverlayService : Service() {
         val titleView = view.findViewById<TextView>(R.id.tvPopupTitle)
         val transcript = view.findViewById<TextView>(R.id.tvTranscript)
         val footerView = view.findViewById<TextView>(R.id.tvPopupFooter)
-        val waveform = view.findViewById<View>(R.id.waveform)
+        val core = view.findViewById<CoreView>(R.id.popupCore)
 
         titleView.text = title
-        titleView.setTextColor(getColor(if (isError) R.color.ghost_danger else R.color.ghost_cyan))
+        titleView.setTextColor(getColor(if (isError) R.color.danger else R.color.text))
         transcript.text = text
-        transcript.setTextColor(getColor(if (isError) R.color.ghost_danger else R.color.ghost_text))
         footerView.text = footer
-        waveform.visibility = if (listening) View.VISIBLE else View.GONE
+        core.mode = when {
+            isError -> CoreView.Mode.ERROR
+            listening -> CoreView.Mode.LISTENING
+            phase == Phase.REPLY -> CoreView.Mode.SPEAKING
+            else -> CoreView.Mode.THINKING
+        }
     }
 
     private fun animatePopupIn(view: View) {
         view.alpha = 0f
-        view.scaleX = 0.6f
-        view.scaleY = 0.6f
+        view.translationY = dp(32).toFloat()
         view.animate()
             .alpha(1f)
-            .scaleX(1f)
-            .scaleY(1f)
-            .setDuration(380L)
-            .setInterpolator(OvershootInterpolator(2.2f))
+            .translationY(0f)
+            .setDuration(260L)
+            .setInterpolator(DecelerateInterpolator(2f))
             .start()
-
-        // Expanding pulse rings behind the mic orb.
-        for ((id, startDelay) in listOf(R.id.pulseRing1 to 0L, R.id.pulseRing2 to 700L)) {
-            val ring = view.findViewById<View>(id) ?: continue
-            val animator = ObjectAnimator.ofPropertyValuesHolder(
-                ring,
-                PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.55f),
-                PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.55f),
-                PropertyValuesHolder.ofFloat(View.ALPHA, 0.85f, 0f)
-            ).apply {
-                duration = 1400L
-                this.startDelay = startDelay
-                repeatCount = ValueAnimator.INFINITE
-                interpolator = LinearInterpolator()
-                start()
-            }
-            popupAnimators.add(animator)
-        }
-
-        // Breathing orb.
-        view.findViewById<View>(R.id.orb)?.let { orb ->
-            val animator = ObjectAnimator.ofPropertyValuesHolder(
-                orb,
-                PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.09f),
-                PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.09f)
-            ).apply {
-                duration = 700L
-                repeatCount = ValueAnimator.INFINITE
-                repeatMode = ValueAnimator.REVERSE
-                start()
-            }
-            popupAnimators.add(animator)
-        }
-
-        // Glowing halo.
-        view.findViewById<View>(R.id.popupGlow)?.let { glow ->
-            val animator = ObjectAnimator.ofFloat(glow, View.ALPHA, 0.45f, 1f).apply {
-                duration = 900L
-                repeatCount = ValueAnimator.INFINITE
-                repeatMode = ValueAnimator.REVERSE
-                start()
-            }
-            popupAnimators.add(animator)
-        }
     }
 
     private fun hidePopup() {
-        popupAnimators.forEach { it.cancel() }
-        popupAnimators.clear()
         removeView(popupView)
         popupView = null
         popupParams = null
@@ -1092,8 +1088,9 @@ class GhostOverlayService : Service() {
         private const val NOTIFICATION_ID = 4107
         private const val MAX_STEPS = 12
 
-        /** BCP-47 tag such as "hi-IN" or "en-IN". null = use the device language. */
-        private val SPEECH_LANGUAGE: String? = null
+        @Volatile
+        var instance: GhostOverlayService? = null
+            private set
 
         @Volatile
         var running: Boolean = false

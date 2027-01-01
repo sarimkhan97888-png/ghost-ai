@@ -66,6 +66,24 @@ class GeminiClient {
         .callTimeout(40, TimeUnit.SECONDS)
         .build()
 
+    private var persona = ""
+
+    /** @return null when the key is accepted, otherwise a message to show. Uses no tokens. */
+    suspend fun checkKey(apiKey: String): String? {
+        val request = Request.Builder()
+            .url("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1")
+            .header("x-goog-api-key", apiKey)
+            .build()
+        return try {
+            val (code, body) = http.newCall(request).await()
+            if (code in 200..299) null else errorMessage(code, body)
+        } catch (e: IOException) {
+            "Network problem. Check your internet connection."
+        } catch (e: IllegalArgumentException) {
+            "That key contains characters a key cannot have."
+        }
+    }
+
     /**
      * Asks Gemini for the single next action.
      *
@@ -79,8 +97,10 @@ class GeminiClient {
         apiKey: String,
         command: String,
         stepsDone: List<String>,
-        screen: String
+        screen: String,
+        persona: String = ""
     ): GeminiResult {
+        this.persona = persona
         var lastCode = 0
         var lastBody = ""
         var sawNetworkError = false
@@ -179,7 +199,7 @@ class GeminiClient {
         return JSONObject()
             .put(
                 "systemInstruction", JSONObject().put(
-                    "parts", JSONArray().put(JSONObject().put("text", SYSTEM_PROMPT))
+                    "parts", JSONArray().put(JSONObject().put("text", SYSTEM_PROMPT + persona))
                 )
             )
             .put(
@@ -301,7 +321,7 @@ class GeminiClient {
         private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
 
         private val SYSTEM_PROMPT = """
-You are GHOST, a voice assistant that operates an Android phone for the user by controlling its screen through an accessibility service.
+You are a voice assistant that operates an Android phone for the user by controlling its screen through an accessibility service.
 Each turn you receive the user's voice command, the steps already performed, and the current screen as a list of visible UI nodes.
 Reply with exactly ONE next action as a single JSON object and nothing else, in this shape (omit fields you do not need):
 {"action": "<one of the actions below>", "target": "...", "text": "...", "direction": "up|down|left|right", "reply": "..."}
