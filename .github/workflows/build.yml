@@ -29,34 +29,3 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk Ghost-AI.apk
           gh release view ghost-premium >/dev/null 2>&1 || gh release create ghost-premium --prerelease --target "$GITHUB_SHA" --title "Ghost AI premium" --notes "Latest test build"
           gh release upload ghost-premium Ghost-AI.apk --clobber
-  screens:
-    if: github.ref == 'refs/heads/premium-ui'
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: app-debug
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 33
-          target: google_apis
-          arch: x86_64
-          profile: pixel_5
-          script: bash .github/screens.sh
-      - name: Push screenshots to the ci-screens branch
-        if: always()
-        run: |
-          cd shots
-          git init -q -b ci-screens
-          git config user.name ci
-          git config user.email ci@users.noreply.github.com
-          git add -A
-          git commit -qm "screenshots for $GITHUB_SHA"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-screens
