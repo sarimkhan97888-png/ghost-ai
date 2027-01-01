@@ -1,0 +1,63 @@
+01-01 01:18:42.776   484  1914 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.ghost.ai/.MainActivity} from uid 0
+01-01 01:18:42.946   484   518 I ActivityManager: Start proc 2943:com.ghost.ai/u0a174 for next-top-activity {com.ghost.ai/com.ghost.ai.MainActivity}
+01-01 01:18:42.997  2943  2943 I com.ghost.ai: Late-enabling -Xcheck:jni
+01-01 01:18:43.169   484   759 D CoreBackPreview: Window{89f3406 u0 Splash Screen com.ghost.ai}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@b6581d, mPriority=0}
+01-01 01:18:43.235  2943  2943 I com.ghost.ai: Using CollectorTypeCC GC.
+01-01 01:18:43.236  2943  2943 W com.ghost.ai: Unexpected CPU variant for x86: x86_64.
+01-01 01:18:43.236  2943  2943 W com.ghost.ai: Known variants: atom, sandybridge, silvermont, kabylake, default
+01-01 01:18:43.377  2943  2943 W ziparchive: Unable to open '/data/app/~~XuwMxtoFYbKHegJY6aMZOQ==/com.ghost.ai-xSD4-3BAZaFDPXIolJoftQ==/base.dm': No such file or directory
+01-01 01:18:43.377  2943  2943 W ziparchive: Unable to open '/data/app/~~XuwMxtoFYbKHegJY6aMZOQ==/com.ghost.ai-xSD4-3BAZaFDPXIolJoftQ==/base.dm': No such file or directory
+01-01 01:18:43.487  2943  2943 D nativeloader: Configuring classloader-namespace for other apk /data/app/~~XuwMxtoFYbKHegJY6aMZOQ==/com.ghost.ai-xSD4-3BAZaFDPXIolJoftQ==/base.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~XuwMxtoFYbKHegJY6aMZOQ==/com.ghost.ai-xSD4-3BAZaFDPXIolJoftQ==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.ghost.ai
+01-01 01:18:43.497  2943  2943 V GraphicsEnvironment: ANGLE Developer option for 'com.ghost.ai' set to: 'default'
+01-01 01:18:43.497  2943  2943 V GraphicsEnvironment: ANGLE GameManagerService for com.ghost.ai: false
+01-01 01:18:44.618  2943  2961 I com.ghost.ai: Compiler allocated 4160KB to compile void android.widget.TextView.<init>(android.content.Context, android.util.AttributeSet, int, int)
+01-01 01:18:44.816   484   759 D CoreBackPreview: Window{bb8ead0 u0 com.ghost.ai/com.ghost.ai.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@c84a800, mPriority=0}
+01-01 01:18:44.897  1023  1063 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{com.ghost.ai/com.ghost.ai.MainActivity}
+01-01 01:18:47.306   989   989 D CarrierSvcBindHelper: onPackageModified: com.ghost.ai
+01-01 01:18:48.016   484  1915 D CoreBackPreview: Window{89f3406 u0 Splash Screen com.ghost.ai EXITING}: Setting back callback null
+01-01 01:18:48.046   484  1884 W InputManager-JNI: Input channel object '89f3406 Splash Screen com.ghost.ai (client)' was disposed without first being removed with the input manager!
+01-01 01:18:48.086  1515  1515 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.ghost.ai fieldId=-1 fieldName=null extras=null}, false)
+01-01 01:18:48.145   484   506 W ziparchive: Unable to open '/data/app/~~XuwMxtoFYbKHegJY6aMZOQ==/com.ghost.ai-xSD4-3BAZaFDPXIolJoftQ==/base.dm': No such file or directory
+01-01 01:18:48.156   484   506 I ActivityTaskManager: Displayed com.ghost.ai/.MainActivity: +5s177ms
+01-01 01:18:50.049   989   989 D ImsResolver: maybeAddedImsService, packageName: com.ghost.ai
+01-01 01:18:50.493  2943  3336 D ProfileInstaller: Installing profile for com.ghost.ai
+01-01 01:18:57.132  1329  2015 I BlockstoreStorage: Clearing Blockstore Data for package com.ghost.ai [CONTEXT service_id=258 ]
+01-01 01:18:57.387  1061  3494 I FontLog : Package com.ghost.ai has no metadata [CONTEXT service_id=132 ]
+01-01 01:18:58.649  2943  2961 I com.ghost.ai: Compiler allocated 4355KB to compile void android.view.ViewRootImpl.performTraversals()
+01-01 01:18:59.971   484   540 I AppsFilter: interaction: PackageSetting{8b1efde com.ghost.ai/10174} -> PackageSetting{e8cf5bf com.google.android.partnersetup/10104} BLOCKED
+01-01 01:18:59.971   484   540 I AppsFilter: interaction: PackageSetting{8b1efde com.ghost.ai/10174} -> PackageSetting{59f048c com.android.remoteprovisioner/10150} BLOCKED
+01-01 01:19:04.663   484  1911 I ActivityManager: Force stopping com.ghost.ai appid=10174 user=0: from pid 3886
+01-01 01:19:04.680   484  1911 I ActivityManager: Killing 2943:com.ghost.ai/u0a174 (adj 0): stop com.ghost.ai due to from pid 3886
+01-01 01:19:04.707   484  1925 I WindowManager: WIN DEATH: Window{bb8ead0 u0 com.ghost.ai/com.ghost.ai.MainActivity}
+01-01 01:19:04.722   484  1925 W InputManager-JNI: Input channel object 'bb8ead0 com.ghost.ai/com.ghost.ai.MainActivity (client)' was disposed without first being removed with the input manager!
+01-01 01:19:04.844   484  1911 W ActivityTaskManager: Force removing ActivityRecord{7c267e6 u0 com.ghost.ai/.MainActivity} t9 f}}: app died, no saved state
+01-01 01:19:05.272   484   873 V ActivityManager: Got obituary of 2943:com.ghost.ai
+01-01 01:19:05.580   484   878 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.ghost.ai/.MainActivity} from uid 0
+01-01 01:19:05.844   484  1273 D CoreBackPreview: Window{54624db u0 Splash Screen com.ghost.ai}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@b525453, mPriority=0}
+01-01 01:19:05.917   989   989 D CarrierSvcBindHelper: onHandleForceStop: [com.ghost.ai]
+01-01 01:19:06.203   484   518 I ActivityManager: Start proc 3911:com.ghost.ai/u0a174 for next-top-activity {com.ghost.ai/com.ghost.ai.MainActivity}
+01-01 01:19:06.206  3911  3911 I com.ghost.ai: Late-enabling -Xcheck:jni
+01-01 01:19:06.391  3911  3911 I com.ghost.ai: Using CollectorTypeCC GC.
+01-01 01:19:06.392  3911  3911 W com.ghost.ai: Unexpected CPU variant for x86: x86_64.
+01-01 01:19:06.392  3911  3911 W com.ghost.ai: Known variants: atom, sandybridge, silvermont, kabylake, default
+01-01 01:19:06.846  3911  3911 W ziparchive: Unable to open '/data/app/~~XuwMxtoFYbKHegJY6aMZOQ==/com.ghost.ai-xSD4-3BAZaFDPXIolJoftQ==/base.dm': No such file or directory
+01-01 01:19:06.846  3911  3911 W ziparchive: Unable to open '/data/app/~~XuwMxtoFYbKHegJY6aMZOQ==/com.ghost.ai-xSD4-3BAZaFDPXIolJoftQ==/base.dm': No such file or directory
+01-01 01:19:07.076  3911  3911 D nativeloader: Configuring classloader-namespace for other apk /data/app/~~XuwMxtoFYbKHegJY6aMZOQ==/com.ghost.ai-xSD4-3BAZaFDPXIolJoftQ==/base.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~XuwMxtoFYbKHegJY6aMZOQ==/com.ghost.ai-xSD4-3BAZaFDPXIolJoftQ==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.ghost.ai
+01-01 01:19:07.098  3911  3911 V GraphicsEnvironment: ANGLE Developer option for 'com.ghost.ai' set to: 'default'
+01-01 01:19:07.098  3911  3911 V GraphicsEnvironment: ANGLE GameManagerService for com.ghost.ai: false
+01-01 01:19:07.667   484   878 D CoreBackPreview: Window{8cf09c5 u0 com.ghost.ai/com.ghost.ai.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@361ac7d, mPriority=0}
+01-01 01:19:08.115  3911  3919 I com.ghost.ai: Compiler allocated 4160KB to compile void android.widget.TextView.<init>(android.content.Context, android.util.AttributeSet, int, int)
+01-01 01:19:08.854   484  1653 I ActivityManager: Background started FGS: Allowed [callingPackage: com.android.shell; callingUid: 0; uidState: NONE; intent: Intent { cmp=com.ghost.ai/.GhostOverlayService }; code:SYSTEM_UID; tempAllowListReason:<null>; targetSdkVersion:34; callerTargetSdkVersion:33; startForegroundCount:0; bindFromPackage:null]
+01-01 01:19:10.424   484   506 W ziparchive: Unable to open '/data/app/~~XuwMxtoFYbKHegJY6aMZOQ==/com.ghost.ai-xSD4-3BAZaFDPXIolJoftQ==/base.dm': No such file or directory
+01-01 01:19:10.442   484   835 W InputManager-JNI: Input channel object '54624db Splash Screen com.ghost.ai (client)' was disposed without first being removed with the input manager!
+01-01 01:19:10.462   484   506 I ActivityTaskManager: Displayed com.ghost.ai/.MainActivity: +4s600ms
+01-01 01:19:10.521   484   540 I AppsFilter: interaction: PackageSetting{31f1e59 com.ghost.ai/10174} -> PackageSetting{1553a1e com.google.android.settings.intelligence/10107} BLOCKED
+01-01 01:19:10.553   484  1145 D CoreBackPreview: Window{973c465 u0 com.ghost.ai}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@f692f48, mPriority=0}
+01-01 01:19:11.106  1515  1515 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.ghost.ai fieldId=-1 fieldName=null extras=null}, false)
+01-01 01:19:11.473  3090  3090 I RecognitionServiceInten: Trigger application overridden to com.ghost.ai
+01-01 01:19:12.326  3090  3090 I RecognitionServiceInten: Trigger application overridden to com.ghost.ai
+01-01 01:19:12.678  3911  4116 D ProfileInstaller: Installing profile for com.ghost.ai
+01-01 01:19:18.098  3090  3090 I RecognitionServiceInten: Trigger application overridden to com.ghost.ai
+01-01 01:19:21.739   484   540 I AppsFilter: interaction: PackageSetting{31f1e59 com.ghost.ai/10174} -> PackageSetting{a689b00 com.android.remoteprovisioner/10150} BLOCKED
+01-01 01:19:22.377   484  1873 W AppOps  : Noting op not finished: uid 10174 pkg com.ghost.ai code 24 startTime of in progress event=1798766356347
+01-01 01:19:22.433   484  1873 D CoreBackPreview: Window{ce1b07 u0 com.ghost.ai}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@aea2f1e, mPriority=0}
